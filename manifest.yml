@@ -1,0 +1,14 @@
+entranceAssembly: ClassIsland.UltraCode.dll
+name: 像素流动
+id: gordon.ultracode
+description: 仿 Claude Code UltraCode 的像素流动动画，替换提醒的遮罩层与正文层背景。配色跟随应用主题色，倒计时以彩带长度表示剩余时间。
+version: 1.0.0.0
+apiVersion: 2.0.0.0
+author: GordonYoung
+icon: icon.png
+readme: README.md
+url: https://github.com/Gordonynh/PixelFlow
+supportedOSPlatforms:
+  - Windows
+  - Linux
+  - OSX
