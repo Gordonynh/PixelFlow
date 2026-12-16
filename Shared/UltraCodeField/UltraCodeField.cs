@@ -177,11 +177,30 @@ public class UltraCodeField : Control
     private double _displayedDrain = 1.0;
     private double _drainSampledAt;
 
+    // 动画状态。统一由定时器推进，Render 只读不写——
+    // 两处都推进一遍的话收边会快一倍。
+    private double _reveal = 1.0;
+    private double _drain = 1.0;
+    private bool _hasDrain;
+
     public UltraCodeField()
     {
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.None);
         RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
-        _timer.Tick += (_, _) => InvalidateVisual();
+        _timer.Tick += (_, _) => OnTick();
+    }
+
+    /// <summary>
+    /// 动画帧。状态推进只在这里做一次。
+    /// </summary>
+    /// <remarks>
+    /// 原来收边的缓动是在 <see cref="Render"/> 里推进的，如果渲染和定时器各推一次，
+    /// 倒计时会快一倍。现在统一由定时器推进，<see cref="Render"/> 只读不写。
+    /// </remarks>
+    private void OnTick()
+    {
+        UpdateAnimationState();
+        InvalidateVisual();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -212,6 +231,21 @@ public class UltraCodeField : Control
     /// <summary>动画是不是正在跑。</summary>
     public bool IsRunning => _running;
 
+    /// <summary>
+    /// 自适应文字颜色的回调钩子。
+    /// </summary>
+    /// <remarks>
+    /// 像素场每帧把强调色覆盖的区间公布出来，由插件侧决定怎么给文字切色。
+    /// <para/>
+    /// 这份源码被三个插件按源码共享，所以这里<b>只留一个钩子</b>，
+    /// 不把具体的切色逻辑塞进来——另外两个插件不注册就是空操作。
+    /// </remarks>
+    /// <param name="field">像素场实例（它的坐标系就是那一层面板的坐标系）。</param>
+    /// <param name="lo">强调色区间的左沿。</param>
+    /// <param name="hi">强调色区间的右沿。</param>
+    /// <param name="hasDrain">是否处在倒计时收边模式。</param>
+    public static Action<UltraCodeField, double, double, bool>? AdaptiveTextHook { get; set; }
+
     public void Open()
     {
         // 每次播提醒时重新取一次主题色。提醒本身是瞬时的，在这里刷新就不用额外挂主题变更事件，
@@ -231,6 +265,9 @@ public class UltraCodeField : Control
         // 直接对齐到当前进度，避免开场时收边从 100% 缓动下来白跑一段。
         _displayedDrain = ResolveTargetDrain();
         _drainSampledAt = now;
+        _reveal = handoff ? 1.0 : 0.0;
+        _drain = _displayedDrain;
+        _hasDrain = !double.IsNaN(Progress) && UltraCodeTuning.Current.CountdownDrain;
         _timer.Start();
         InvalidateVisual();
     }
@@ -281,43 +318,17 @@ public class UltraCodeField : Control
         }
 
         var now = SharedClock.Elapsed.TotalMilliseconds;
-        var phaseElapsed = now - _phaseStartedAt;
 
         // 记下「这一帧确实画了东西」，下一个实例据此判断要不要跳过入场扫描。
         _lastActiveAt = now;
 
-        double reveal;
-        if (_collapsing)
-        {
-            var progress = Math.Clamp(phaseElapsed / Math.Max(1, CollapseDurationMs), 0.0, 1.0);
-            reveal = 1.0 - Smoothstep(0, 1, progress);
-            if (progress >= 1.0)
-            {
-                Stop();
-                // 在 Render 里回调是安全的：Stop() 已经把状态清干净了，
-                // 订阅方即使在这里关窗也不会再进到下一帧。
-                Collapsed?.Invoke(this, EventArgs.Empty);
-                return;
-            }
-        }
-        else
-        {
-            reveal = Smoothstep(0, 1, phaseElapsed / Math.Max(1, RevealDurationMs));
-        }
-
+        // 动画状态由定时器推进，这里只读不写。
+        var reveal = _reveal;
         var frontier = 1.0 - reveal;
 
-        // 倒计时收边。进度是由主定时器低频推送的，直接用会一跳一跳，
-        // 所以每帧朝目标缓动一小步，让边界始终是连续滑动的。
-        var hasDrain = !double.IsNaN(Progress) && UltraCodeTuning.Current.CountdownDrain;
-        var drain = ResolveTargetDrain();
-        if (hasDrain)
-        {
-            var frameDelta = Math.Max(0.0, now - _drainSampledAt);
-            _drainSampledAt = now;
-            _displayedDrain += (drain - _displayedDrain) * Math.Clamp(frameDelta / DrainEaseMs, 0.0, 1.0);
-            drain = _displayedDrain;
-        }
+        // 收边状态同样由定时器推进。
+        var hasDrain = _hasDrain;
+        var drain = _drain;
 
         // 底色渐变：像素场之外的连续背景，保证遮罩能真正盖住下面的内容。
         // 渐变本身按控件整宽取样，只把已揭示的区域裁出来，避免颜色随进度被拉伸。
@@ -382,6 +393,75 @@ public class UltraCodeField : Control
         context.DrawImage(_bitmap,
             new Rect(0, 0, columns * SubSamples, rows * SubSamples),
             new Rect(0, 0, columns * cell, rows * cell));
+    }
+
+    /// <summary>
+    /// 推进一帧动画状态，并公布强调色覆盖的区间。
+    /// </summary>
+    /// <remarks>
+    /// 收边的缓动只在这里推进一次。进度是由主定时器低频推送的，直接用会一跳一跳，
+    /// 所以每帧朝目标缓动一小步，让边界始终是连续滑动的。
+    /// </remarks>
+    private void UpdateAnimationState()
+    {
+        if (!_running)
+        {
+            return;
+        }
+
+        var now = SharedClock.Elapsed.TotalMilliseconds;
+        var phaseElapsed = now - _phaseStartedAt;
+
+        double reveal;
+        if (_collapsing)
+        {
+            var progress = Math.Clamp(phaseElapsed / Math.Max(1, CollapseDurationMs), 0.0, 1.0);
+            reveal = 1.0 - Smoothstep(0, 1, progress);
+            if (progress >= 1.0)
+            {
+                Stop();
+                // Stop() 已经把状态清干净了，订阅方即使在这里关窗也不会再进到下一帧。
+                Collapsed?.Invoke(this, EventArgs.Empty);
+                return;
+            }
+        }
+        else
+        {
+            reveal = Smoothstep(0, 1, phaseElapsed / Math.Max(1, RevealDurationMs));
+        }
+
+        _reveal = reveal;
+
+        // 是否处在倒计时收边模式。必须用这个判定而不是「Progress 有没有绑」：
+        // 关掉「倒计时彩带递减」之后收边就停用了，这时色带是铺满的，
+        // 用错的判定会把整条文字判反。
+        var hasDrain = !double.IsNaN(Progress) && UltraCodeTuning.Current.CountdownDrain;
+        var drain = ResolveTargetDrain();
+        if (hasDrain)
+        {
+            var frameDelta = Math.Max(0.0, now - _drainSampledAt);
+            _drainSampledAt = now;
+            _displayedDrain += (drain - _displayedDrain) * Math.Clamp(frameDelta / DrainEaseMs, 0.0, 1.0);
+            drain = _displayedDrain;
+        }
+        else
+        {
+            _drainSampledAt = now;
+        }
+
+        _drain = drain;
+        _hasDrain = hasDrain;
+
+        // 把强调色覆盖的区间公布出去，供自适应文字颜色切色用。
+        // 像素场和文字在同一层面板里，所以这里的坐标就是面板坐标。
+        var width = Bounds.Width;
+        if (width > 0)
+        {
+            var frontier = 1.0 - reveal;
+            var lo = frontier * width;
+            var hi = hasDrain ? drain * width : width;
+            AdaptiveTextHook?.Invoke(this, lo, hi, hasDrain);
+        }
     }
 
     private void EnsureBitmap(int columns, int rows)

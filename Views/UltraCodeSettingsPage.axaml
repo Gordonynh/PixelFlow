@@ -3,12 +3,13 @@
                      xmlns:ci="http://classisland.tech/schemas/xaml/core"
                      xmlns:controls="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
                      xmlns:local="clr-namespace:ClassIsland.UltraCode.Views"
+                     xmlns:uc="using:ClassIsland.UltraCodeShared"
                      x:Class="ClassIsland.UltraCode.Views.UltraCodeSettingsPage">
     <ScrollViewer>
         <StackPanel Classes="settings-container animated-intro">
 
             <TextBlock Classes="l-instructive" TextWrapping="Wrap"
-                       Text="配色跟随应用主题色，以下为微调项。"/>
+                       Text="配色跟随应用主题色，以下为微调项。提醒文字可以单独指定颜色。"/>
 
             <Separator Margin="0 12 0 4"/>
             <ci:IconText Glyph="&#xE9F4;" Text="动画强度" Margin="0 0 0 4"/>
@@ -85,6 +86,121 @@
                     </StackPanel>
                 </controls:SettingsExpander.Footer>
             </controls:SettingsExpander>
+
+            <Separator Margin="0 12 0 4"/>
+            <ci:IconText Glyph="&#xE8D2;" Text="提醒文字" Margin="0 0 0 4"/>
+
+            <controls:SettingsExpander IconSource="{ci:FluentIconSource &#xE8D2;}"
+                                       Header="文字颜色"
+                                       Description="自动：压在色带上的笔画取近黑，压在暗背景上的取近白，分界线跟着倒计时一起走。自定义：整条文字用你挑的颜色。纯色：按色带亮度自动选一支。">
+                <controls:SettingsExpander.Footer>
+                    <ComboBox Width="180"
+                              SelectedIndex="{Binding Options.TextColorModeIndex, Mode=TwoWay}">
+                        <ComboBoxItem Content="自动（自适应）"/>
+                        <ComboBoxItem Content="自定义"/>
+                        <ComboBoxItem Content="纯色"/>
+                    </ComboBox>
+                </controls:SettingsExpander.Footer>
+            </controls:SettingsExpander>
+
+            <controls:SettingsExpander IconSource="{ci:FluentIconSource &#xE790;}"
+                                       Header="文字颜色"
+                                       Description="点右侧色块取色。带透明度的颜色会按同一比例作用到次级文字上。"
+                                       IsEnabled="{Binding Options.IsCustomTextColor, Mode=OneWay}">
+                <controls:SettingsExpander.Footer>
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <ColorPicker Color="{Binding Options.CustomTextColor, Mode=TwoWay}"
+                                     IsAlphaEnabled="True"
+                                     VerticalAlignment="Center"/>
+                        <TextBlock VerticalAlignment="Center" MinWidth="76"
+                                   Text="{Binding Options.CustomTextColorHex, Mode=OneWay}"/>
+                    </StackPanel>
+                </controls:SettingsExpander.Footer>
+            </controls:SettingsExpander>
+
+            <!-- 预设：省得为了一个颜色去开取色器。主题色那一颗现场取应用当前的主题色。 -->
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0 4 0 0"
+                        IsEnabled="{Binding Options.IsCustomTextColor, Mode=OneWay}">
+                <Button Tag="#FFFFFFFF" Click="OnPresetColorClicked" ToolTip.Tip="纯白，压得住深色像素场">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="14" Height="14" CornerRadius="3" Background="#FFFFFFFF"
+                                BorderBrush="#33808080" BorderThickness="1"/>
+                        <TextBlock Text="白色"/>
+                    </StackPanel>
+                </Button>
+                <Button Tag="#FF2E1F40" Click="OnPresetColorClicked" ToolTip.Tip="原插件自动选色时的深紫">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="14" Height="14" CornerRadius="3" Background="#FF2E1F40"/>
+                        <TextBlock Text="深紫"/>
+                    </StackPanel>
+                </Button>
+                <Button Tag="#FF101014" Click="OnPresetColorClicked" ToolTip.Tip="近黑，浅色彩带上的默认选择">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="14" Height="14" CornerRadius="3" Background="#FF101014"/>
+                        <TextBlock Text="近黑"/>
+                    </StackPanel>
+                </Button>
+                <Button Tag="accent" Click="OnPresetColorClicked" ToolTip.Tip="取应用当前的主题色">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Border Width="14" Height="14" CornerRadius="3"
+                                Background="{Binding Options.PreviewAccentBrush, Mode=OneWay}"
+                                BorderBrush="#33808080" BorderThickness="1"/>
+                        <TextBlock Text="主题色"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <controls:SettingsExpander IconSource="{ci:FluentIconSource &#xE7E8;}"
+                                       Header="文字描边"
+                                       Description="在文字周围加一圈反色光晕。像素场亮部暗部差别很大，单靠文字颜色压不住，描边才是兜底。自适应模式下描边自动关闭。"
+                                       IsEnabled="{Binding Options.TextHaloAvailable, Mode=OneWay}">
+                <controls:SettingsExpander.Footer>
+                    <ToggleSwitch IsChecked="{Binding Options.TextHaloEnabled, Mode=TwoWay}"/>
+                </controls:SettingsExpander.Footer>
+            </controls:SettingsExpander>
+
+            <controls:SettingsExpander IconSource="{ci:FluentIconSource &#xE7E8;}"
+                                       Header="描边强度"
+                                       Description="描边越强，字越清楚，也越「厚」。"
+                                       IsEnabled="{Binding Options.CanAdjustTextHalo, Mode=OneWay}">
+                <controls:SettingsExpander.Footer>
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Slider Width="180" Minimum="0.2" Maximum="1.0" TickFrequency="0.05"
+                                IsSnapToTickEnabled="True" VerticalAlignment="Center"
+                                Value="{Binding Options.TextHaloStrength, Mode=TwoWay}"/>
+                        <TextBlock VerticalAlignment="Center" MinWidth="46"
+                                   Text="{Binding Options.TextHaloStrength, StringFormat='{}{0:P0}'}"/>
+                    </StackPanel>
+                </controls:SettingsExpander.Footer>
+            </controls:SettingsExpander>
+
+            <!-- 预览：真像素场 + 真画笔 + 真描边。彩带会随倒计时从右往左收，和提醒里一致。 -->
+            <Border Margin="0 12 0 0" CornerRadius="8" ClipToBounds="True" MinHeight="78"
+                    BorderBrush="#22808080" BorderThickness="1"
+                    Background="#40000000">
+                <Panel>
+                    <uc:UltraCodeField CellSize="6"
+                                       PixelOpacity="0.55"
+                                       RevealDurationMs="420"
+                                       Progress="0.85"
+                                       Loaded="OnPreviewLoaded"
+                                       Unloaded="OnPreviewUnloaded"
+                                       Opacity="{Binding Options.AnimationOpacity, Mode=OneWay}"/>
+                    <StackPanel Margin="18 14" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="3">
+                        <TextBlock Text="距离上课还有 5 分钟"
+                                   FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{Binding Options.PreviewTextBrush, Mode=OneWay}"
+                                   Effect="{Binding Options.TextEffect, Mode=OneWay}"/>
+                        <TextBlock Text="5 分钟后上课 · 预备铃已响"
+                                   FontSize="13"
+                                   Foreground="{Binding Options.PreviewSecondaryTextBrush, Mode=OneWay}"
+                                   Effect="{Binding Options.TextEffect, Mode=OneWay}"/>
+                    </StackPanel>
+                </Panel>
+            </Border>
+
+            <TextBlock Classes="l-instructive" Margin="0 6 0 0" TextWrapping="Wrap"
+                       Text="{Binding Options.ForegroundContrastSummary, Mode=OneWay}"/>
 
             <Separator Margin="0 12 0 4"/>
             <ci:IconText Glyph="&#xE8F0;" Text="像素场" Margin="0 0 0 4"/>

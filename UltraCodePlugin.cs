@@ -36,6 +36,10 @@ public class UltraCodePlugin : PluginBase
         // 所以在这里拖滑块，那两个插件的动画也跟着变。
         UltraCodeTuning.Current = UltraCodeOptions.Current;
 
+        // 自适应文字颜色：像素场每帧把强调色覆盖的区间公布出来，
+        // 这里挂上切色引擎——压在色带上的笔画取近黑，压在底色上的取近白。
+        UltraCodeField.AdaptiveTextHook = UltraCodeAdaptiveText.Update;
+
         services.AddXamlTheme(
             new Uri("avares://ClassIsland.UltraCode/Themes/Styles.axaml"),
             new ThemeManifest
@@ -43,9 +47,10 @@ public class UltraCodePlugin : PluginBase
                 Id = "gordon.ultracode",
                 Name = "像素流动",
                 Description = "仿 Claude Code UltraCode 的像素流动动画，替换提醒的遮罩层与正文层背景。"
-                              + "配色跟随应用主题色，倒计时以彩带长度表示剩余时间。",
+                              + "配色跟随应用主题色，倒计时以彩带长度表示剩余时间，"
+                              + "提醒文字可按底色自适应切色，也可自定义。",
                 Author = "GordonYoung",
-                Version = "1.1.0.0",
+                Version = "1.3.0.0",
                 Url = "https://github.com/Gordonynh/PixelFlow"
             });
 
