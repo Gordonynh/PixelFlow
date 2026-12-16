@@ -1,6 +1,9 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using Avalonia.Media;
+using ClassIsland.Core.Converters;
 
 namespace ClassIsland.UltraCodeShared;
 
@@ -66,6 +69,8 @@ public sealed class JsonTuningSource : IUltraCodeTuning
     public double CellSize => Read().CellSize;
     public double FlowSpeed => Read().FlowSpeed;
     public bool CountdownDrain => Read().CountdownDrain;
+    public UltraCodeTextColorMode TextColorMode => Read().ResolveMode();
+    public Color CustomTextColor => Read().CustomTextColor;
 
     private Snapshot Read()
     {
@@ -122,6 +127,20 @@ public sealed class JsonTuningSource : IUltraCodeTuning
         public double FlowSpeed { get; set; } = 1.0;
         public bool CountdownDrain { get; set; } = true;
 
+        [JsonConverter(typeof(ColorHexJsonConverter))]
+        public Color CustomTextColor { get; set; } = Color.FromRgb(0xFF, 0xFF, 0xFF);
+
+        /// <summary>取色方式。老配置里没有这个字段时按 <see cref="UseCustomTextColor"/> 迁。</summary>
+        public UltraCodeTextColorMode? TextColorMode { get; set; }
+
+        /// <summary>旧字段（1.2.x）。只为迁移老配置保留。</summary>
+        public bool UseCustomTextColor { get; set; }
+
+        /// <summary>迁移之后把取色方式固定成一个具体值。</summary>
+        public UltraCodeTextColorMode ResolveMode() => TextColorMode ?? (UseCustomTextColor
+            ? UltraCodeTextColorMode.Custom
+            : UltraCodeTextColorMode.Solid);
+
         public static Snapshot From(IUltraCodeTuning t) => new()
         {
             AnimationOpacity = t.AnimationOpacity,
@@ -131,7 +150,9 @@ public sealed class JsonTuningSource : IUltraCodeTuning
             Brightness = t.Brightness,
             CellSize = t.CellSize,
             FlowSpeed = t.FlowSpeed,
-            CountdownDrain = t.CountdownDrain
+            CountdownDrain = t.CountdownDrain,
+            TextColorMode = t.TextColorMode,
+            CustomTextColor = t.CustomTextColor
         };
     }
 }

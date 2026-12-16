@@ -1,4 +1,5 @@
 using System;
+using Avalonia.Media;
 
 namespace ClassIsland.UltraCodeShared;
 
@@ -41,6 +42,19 @@ public interface IUltraCodeTuning
 
     /// <summary>倒计时是否用彩带长度递减表达剩余时间。</summary>
     bool CountdownDrain { get; }
+
+    /// <summary>
+    /// 提醒文字的取色方式。
+    /// </summary>
+    /// <remarks>
+    /// <see cref="UltraCodeTextColorMode.Auto"/> 由自适应引擎按底色逐段切色，
+    /// <see cref="UltraCodeTextColorMode.Custom"/> 用 <see cref="CustomTextColor"/>，
+    /// <see cref="UltraCodeTextColorMode.Solid"/> 按背景亮度自动选一支单色。
+    /// </remarks>
+    UltraCodeTextColorMode TextColorMode { get; }
+
+    /// <summary>自定义的提醒文字颜色。仅 <see cref="TextColorMode"/> 为 <c>Custom</c> 时生效。</summary>
+    Color CustomTextColor { get; }
 }
 
 /// <summary>出厂默认值。UltraCode 插件没装、或配置文件读不到时用这一套。</summary>
@@ -54,6 +68,8 @@ public sealed class DefaultUltraCodeTuning : IUltraCodeTuning
     public double CellSize => 6;
     public double FlowSpeed => 1.0;
     public bool CountdownDrain => true;
+    public UltraCodeTextColorMode TextColorMode => UltraCodeTextColorMode.Solid;
+    public Color CustomTextColor => Color.FromRgb(0xFF, 0xFF, 0xFF);
 }
 
 /// <summary>当前生效的调参来源。插件启动时设一次。</summary>

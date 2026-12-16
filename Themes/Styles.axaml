@@ -70,14 +70,11 @@
             
             <SolidColorBrush x:Key="FluentShadowBrush" ></SolidColorBrush>
 
-            <!-- 提醒面板的文字与图标色。这三支画笔会在提醒面板内部顶掉 Fluent 的 TextFillColor* 资源，
-                 这样即使应用整体切到深色主题，提醒里的文字也不会变成浅色而糊在浅色像素场上。
-                 这里写的只是兜底值：运行时 UltraCodePalette 会按键名找到这三个实例，
-                 把颜色换成从当前主题色推导出来的（跟随「自定义 / 壁纸取色 / 屏幕取色 / 系统色」设置）。
-                 改的是实例的 Color 而不是换实例，所以所有引用方都会自动跟着刷新。 -->
-            <SolidColorBrush x:Key="UltraCodeMaskForegroundBrush" Color="#FF2E1F40" />
-            <SolidColorBrush x:Key="UltraCodeMaskForegroundSecondaryBrush" Color="#C42E1F40" />
-            <SolidColorBrush x:Key="UltraCodeMaskForegroundTertiaryBrush" Color="#992E1F40" />
+            <!-- 提醒面板的文字与图标色。这三支画笔由插件代码（uc:UltraCodeBrushes）自己持有，
+                 调色板会就地改它们的 Color，并把同一批实例发布到 Application.Resources，
+                 供下面 Border.Resources 里的 StaticResource 别名解析。
+                 ★ 这里刻意不放兜底的 SolidColorBrush 定义：同名的本地资源会盖住
+                   Application.Resources 里那批实例，颜色就又刷不动了。 -->
 
             <ControlTemplate x:Key="MainWindowLineFullControlTemplate" TargetType="controls:MainWindowLine">
                 <Grid
@@ -138,7 +135,7 @@
                                         IsVisible="{Binding $self.(ci:MainWindowStylesAssist.IsIslandSeperated)}" />
                                     <Border ClipToBounds="True"
                                             IsHitTestVisible="False"
-                                            TextElement.Foreground="{DynamicResource UltraCodeMaskForegroundBrush}"
+                                            TextElement.Foreground="{x:Static uc:UltraCodeBrushes.Primary}"
                                             CornerRadius="{Binding $self.(ci:MainWindowStylesAssist.CornerRadius), Converter={StaticResource SizeDoubleToCornerRadiusConverter}, ConverterParameter=1.0} ">
                                         <Border.Resources>
                                             <!-- 提醒正文里的 l-instructive / l-secondary 等分层样式走 DynamicResource，
@@ -188,7 +185,9 @@
                                                 </ProgressBar>
                                             </Canvas>
                                             <ContentPresenter
+                                                x:Name="OverlayContentPresenter"
                                                 MaxHeight="{DynamicResource IslandContainerHeight}"
+                                                Effect="{Binding Source={x:Static ucr:UltraCodeOptions.Current}, Path=TextEffect, Mode=OneWay}"
                                                 Content="{Binding OverlayContent.Content, RelativeSource={RelativeSource AncestorType=controls:MainWindowLine}}"
                                                 ContentTemplate="{Binding OverlayContent.ContentTemplate, RelativeSource={RelativeSource AncestorType=controls:MainWindowLine}}" />
                                         </Panel>
@@ -201,7 +200,7 @@
                                         IsVisible="{Binding !$self.(ci:MainWindowStylesAssist.MainWindowInEditMode)}"
                                         CornerRadius="{Binding $self.(ci:MainWindowStylesAssist.CornerRadius), Converter={StaticResource SizeDoubleToCornerRadiusConverter}, ConverterParameter=1.0}">
                                     <Border x:Name="OverlayMask"
-                                            TextElement.Foreground="{DynamicResource UltraCodeMaskForegroundBrush}"
+                                            TextElement.Foreground="{x:Static uc:UltraCodeBrushes.Primary}"
                                             CornerRadius="{Binding $self.(ci:MainWindowStylesAssist.CornerRadius), Converter={StaticResource SizeDoubleToCornerRadiusConverter}, ConverterParameter=1.0}"
                                             ClipToBounds="True"
                                             HorizontalAlignment="Stretch"
@@ -222,7 +221,7 @@
                                                                            CollapseDurationMs="320"
                                                                            Opacity="{Binding Source={x:Static ucr:UltraCodeOptions.Current}, Path=AnimationOpacity, Mode=OneWay}" />
                                             <Border
-                                                TextElement.Foreground="{DynamicResource UltraCodeMaskForegroundBrush}"
+                                                TextElement.Foreground="{x:Static uc:UltraCodeBrushes.Primary}"
                                                 Padding="12 0">
                                                 <Border.Resources>
                                                     <StaticResource x:Key="TextFillColorPrimaryBrush" ResourceKey="UltraCodeMaskForegroundBrush"/>
@@ -232,6 +231,7 @@
                                                 </Border.Resources>
                                                 <ContentPresenter x:Name="OverlayMaskContent"
                                                                   Opacity="0"
+                                                                  Effect="{Binding Source={x:Static ucr:UltraCodeOptions.Current}, Path=TextEffect, Mode=OneWay}"
                                                                   Content="{Binding MaskContent.Content, RelativeSource={RelativeSource AncestorType=controls:MainWindowLine}}"
                                                                   ContentTemplate="{Binding MaskContent.ContentTemplate, RelativeSource={RelativeSource AncestorType=controls:MainWindowLine}}">
                                                     <ContentPresenter.RenderTransform>
@@ -509,7 +509,7 @@
             <Style Selector="^ /template/ ProgressBar#OverlayTimeProgressBar">
                 <Setter Property="MinWidth" Value="0"/>
                 <!-- 剩余时间进度条压在像素场上，改用深紫，别再用主题强调色。 -->
-                <Setter Property="Foreground" Value="{DynamicResource UltraCodeMaskForegroundBrush}"/>
+                <Setter Property="Foreground" Value="{x:Static uc:UltraCodeBrushes.Primary}"/>
             </Style>
         </Style>
     </Style>
